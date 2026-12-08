@@ -4,18 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mon quotidien</title>
-<!--pwa-->
-<meta name="theme-color" content="#EEF1F4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121722" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Budget, fiches de paie, pointage, courses, rappels et voiture, enregistrés sur votre téléphone.">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Mon quotidien">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<!--/pwa-->
+<meta name="claude:search" content="A French personal organizer app for everyday life: track expenses and income, savings goals, payslips, work hours, gym workouts per machine with progress charts, shopping lists, reminders and car costs. At first launch the user ticks which sections they want; the rest stays hidden. Mobile app layout with a bottom tab bar and a yellow accent.">
 <style>
 :root{
   --bg:#EEF1F4; --surface:#FFFFFF; --ink:#18202E; --muted:#5D6778; --line:#D9DEE5;
@@ -274,6 +263,18 @@ select.txt{appearance:auto}
 .empty-card{background:var(--surface);border:1px dashed var(--line);border-radius:14px;padding:26px 18px;text-align:center;color:var(--muted);margin-top:14px}
 .empty-card b{display:block;color:var(--ink);margin-bottom:4px}
 .hist{max-height:50vh;overflow-y:auto;border:1px solid var(--line);border-radius:12px;margin:12px 0}
+.mod-group{margin-top:16px}
+.mod-group h3{font-size:.85rem;color:var(--muted);margin:0 0 6px;font-weight:600}
+.mod{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-top:1px solid var(--line);cursor:pointer}
+.mod:first-child{border-top:0}
+.mod input{width:22px;height:22px;margin-top:2px;accent-color:var(--good);flex:none}
+.mod b{display:block;font-weight:600}
+.mod small{display:block;color:var(--muted);font-size:.86rem}
+.mod:has(input:disabled){opacity:.5;cursor:default}
+/* Thème rouge de l’onglet Sport */
+:root[data-section="sport"]{--accent:#D62839;--accent-ink:#FFFFFF;--good:#C21F32}
+@media (prefers-color-scheme: dark){:root[data-section="sport"]:not([data-theme="light"]){--accent:#FF5A5F;--accent-ink:#1E0004;--good:#FF6B6B}}
+:root[data-theme="dark"][data-section="sport"]{--accent:#FF5A5F;--accent-ink:#1E0004;--good:#FF6B6B}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
 </head>
@@ -470,6 +471,57 @@ select.txt{appearance:auto}
     <div class="tools"><button class="ghost" data-export>Exporter l’année pour Excel</button></div>
   </div>
 
+  <!-- ===== Sport : Séances ===== -->
+  <div id="view-gym" class="view" hidden>
+    <div class="hero">
+      <p class="sub" style="margin:0 0 8px">Séances ce mois</p>
+      <p class="total num" id="gyTotal">0</p>
+      <p class="sub" id="gySub"></p>
+    </div>
+    <div class="summary" aria-label="Résumé du mois">
+      <div><span>Exercices</span><b class="num" id="gyEx">–</b></div>
+      <div><span>Volume soulevé</span><b class="num" id="gyVol">–</b></div>
+      <div><span>Records</span><b class="num in" id="gyPr">–</b></div>
+    </div>
+    <section>
+      <h2>Entraînements du mois</h2>
+      <div id="gyList"></div>
+    </section>
+    <div class="tools"><button class="ghost" data-export>Exporter le mois pour Excel</button></div>
+  </div>
+
+  <!-- ===== Sport : Progrès ===== -->
+  <div id="view-gymstats" class="view" hidden>
+    <div class="field" style="margin-top:18px">
+      <label for="gsMachine">Machine</label>
+      <select class="txt" id="gsMachine"></select>
+    </div>
+    <div class="hero" style="margin-top:14px">
+      <p class="sub" style="margin:0 0 8px">Record de poids</p>
+      <p class="total num" id="gsTotal">–</p>
+      <p class="sub" id="gsSub"></p>
+    </div>
+    <div class="summary" aria-label="Résumé de la machine">
+      <div><span>Dernière fois</span><b class="num" id="gsLast">–</b></div>
+      <div><span>Progression</span><b class="num" id="gsProg">–</b></div>
+      <div><span>Séances</span><b class="num" id="gsCount">–</b></div>
+    </div>
+    <section>
+      <h2>Évolution</h2>
+      <div class="seg seg3" id="gsMetric" role="group" aria-label="Mesure du graphique" style="margin-bottom:12px">
+        <button type="button" data-m="weight" aria-pressed="true">Poids max</button>
+        <button type="button" data-m="orm" aria-pressed="false">Force</button>
+        <button type="button" data-m="vol" aria-pressed="false">Volume</button>
+      </div>
+      <div class="panel chart"><div id="gsChart"></div></div>
+      <p class="hint" id="gsHint"></p>
+    </section>
+    <section>
+      <h2>Historique</h2>
+      <div class="panel" id="gsList"></div>
+    </section>
+  </div>
+
   <p class="note-store" id="storeNote"></p>
   <input type="file" id="restoreFile" accept="application/json,.json" hidden>
   <input type="file" id="psFile" accept="application/pdf,.pdf" hidden>
@@ -481,6 +533,7 @@ select.txt{appearance:auto}
   <button data-menu="budget"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 14.5h2"/></svg><span>Budget</span></button>
   <button data-menu="paie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg><span>Paie</span></button>
   <button data-menu="travail"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg><span>Travail</span></button>
+  <button data-menu="sport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg><span>Sport</span></button>
   <button data-menu="quotidien"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg><span>Quotidien</span><i class="badge" id="navBadge" hidden></i></button>
 </nav>
 
@@ -640,6 +693,17 @@ select.txt{appearance:auto}
   </div>
 </dialog>
 
+<dialog id="modDialog" aria-labelledby="modTitle">
+  <form class="sheet" id="modForm" method="dialog">
+    <h2 id="modTitle">Bienvenue !</h2>
+    <p class="hint" id="modIntro" style="margin:-8px 0 6px"></p>
+    <button type="button" class="link-btn" id="modAll">Tout décocher</button>
+    <div id="modBody"></div>
+    <p class="err" id="modErr"></p>
+    <div class="row"><span class="grow"></span><button type="button" class="secondary" id="modCancel">Annuler</button><button type="submit" class="primary" id="modSave">Commencer</button></div>
+  </form>
+</dialog>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -704,7 +768,7 @@ let chosenType = "depense";
 let chosenPay = "carte", lastPay = "carte";
 
 /* ---------- Stockage ---------- */
-const KINDS=["expenses","payslips","recurring","goals","work","shopping","reminders","car"];
+const KINDS=["expenses","payslips","recurring","goals","work","shopping","reminders","car","gym"];
 function localStore(){
   const KEY="mes-depenses-v1";
   let data={settings:null};
@@ -950,7 +1014,7 @@ function setType(t,keepCat){
   $("expTitle").textContent=(editingId?"Modifier ":"Nouveau ")+(inc?"revenu":(editingId?"la dépense":"")).trim();
   if(!editingId) $("expTitle").textContent=inc?"Nouveau revenu":"Nouvelle dépense";
   else $("expTitle").textContent=inc?"Modifier le revenu":"Modifier la dépense";
-  $("incImportRow").hidden=!inc||!!editingId;
+  $("incImportRow").hidden=!inc||!!editingId||!screenOn("pay");
   $("payField").hidden=inc;
   $("note").placeholder=inc?"Ex. salaire de novembre, remboursement mutuelle…":"Ex. Delhaize, plein d’essence…";
   if(!keepCat || !currentCats().some(c=>c.id===chosenCat)) chosenCat=(currentCats()[0]||{}).id;
@@ -1079,6 +1143,7 @@ async function saveFile(name,content,type){
 }
 function csvCell(v){const s=String(v==null?"":v);return /[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
 function exportCurrent(){
+  if(state.view==="gym")return exportGym();
   if(state.view==="work")return exportWork();
   if(state.view==="car")return exportCar();
   if(state.view==="pay"){
@@ -1907,7 +1972,7 @@ function renderWork(){
   const showToday=mk===monthKey(today)&&!state.work.some(w=>w.date===today);
   card.hidden=!showToday;
   if(showToday){card.textContent="";const l=el("span");l.append(el("b",null,"Pointer ma journée"),el("small",null,"Rien n’est encore pointé aujourd’hui."));card.append(l,el("span","num","›"))}
-  const chk=$("wkCheck");chk.textContent="";compareRows(chk,c,true);
+  const chk=$("wkCheck");chk.textContent="";chk.parentElement.hidden=!screenOn("pay");compareRows(chk,c,screenOn("pay"));
   const box=$("wkList");box.textContent="";
   if(!c.list.length){box.append(emptyCard("Aucune journée pointée",t.off?"":"Touchez « Pointer une journée » pour commencer."));return}
   const panel=el("div","panel");
@@ -2117,7 +2182,7 @@ function openReminder(r,preset){
     }});
 }
 function renderAlerts(){
-  const due=dueReminders();
+  const due=screenOn("reminders")?dueReminders():[];
   const badge=$("navBadge");badge.hidden=!due.length;badge.textContent=String(due.length);
   const b=$("alertBanner");
   if(!due.length||state.view==="reminders"){b.hidden=true;return}
@@ -2206,6 +2271,187 @@ function exportCar(){
 }
 
 /* =====================================================================
+   Sport : salle de sport
+   ===================================================================== */
+state.gym=[];state.gymMetric="weight";state.gymMachine=null;
+const GYM_MACHINES=[
+  ["Pectoraux",["Chest press (développé couché)","Pec fly (butterfly)","Développé couché à la Smith","Développé incliné à la Smith","Développé incliné machine","Dips assistés"]],
+  ["Dos",["Tirage vertical (lat pulldown)","Tirage horizontal (seated row)","Traction assistée","Low row","Extension lombaire"]],
+  ["Épaules",["Shoulder press (développé épaules)","Élévations latérales","Reverse fly (deltoïdes arrière)"]],
+  ["Bras",["Curl biceps machine","Extension triceps machine","Poulie triceps","Poulie biceps"]],
+  ["Jambes",["Presse à cuisses (leg press)","Leg extension","Leg curl assis","Leg curl allongé","Hack squat","Smith machine (multipower)","Adducteurs","Abducteurs","Mollets (calf raise)","Glute machine (fessiers)"]],
+  ["Abdos",["Crunch machine","Rotation du buste"]],
+  ["Poids libres",["Haltères","Barre","Kettlebell"]]
+];
+const GYM_COLORS={"Pectoraux":"#D9488A","Dos":"#3C7DD9","Épaules":"#E07A3F","Bras":"#8E6BD6","Jambes":"#3E9B6E","Abdos":"#C9A227","Poids libres":"#7D8796","Mes machines":"#2BA9B4"};
+function gymMachines(){
+  const out=[];GYM_MACHINES.forEach(([g,l])=>l.forEach(n=>out.push([n,g])));
+  (state.settings.gymCustom||[]).forEach(n=>{if(!out.some(o=>o[0]===n))out.push([n,"Mes machines"])});
+  state.gym.forEach(e=>{if(e.machine&&!out.some(o=>o[0]===e.machine))out.push([e.machine,"Mes machines"])});
+  return out;
+}
+function gymOptions(){return gymMachines().map(([n,g])=>[n,g+" · "+n]).concat([["__new","+ Autre machine…"]])}
+function gymGroup(name){const m=gymMachines().find(x=>x[0]===name);return m?m[1]:"Mes machines"}
+function kg(v){return numFr(Number(v)||0,2)+" kg"}
+function gymVol(e){return (Number(e.weight)||0)*(Number(e.reps)||0)*(Number(e.sets)||1)}
+function gymOrm(e){const w=Number(e.weight)||0,r=Number(e.reps)||0;return r<=1?w:w*(1+r/30)}
+const gymDesc=(a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.createdAt||0)-(a.createdAt||0);
+function gymOf(mk){return state.gym.filter(e=>e.date&&monthKey(e.date)===mk)}
+function isPR(e){
+  const before=state.gym.filter(x=>x.machine===e.machine&&x.id!==e.id&&(x.date<e.date||(x.date===e.date&&(x.createdAt||0)<(e.createdAt||0))));
+  return before.length>0&&(Number(e.weight)||0)>Math.max(...before.map(x=>Number(x.weight)||0));
+}
+function setsText(e){return (e.sets||1)+" × "+(e.reps||0)+" rép."}
+function renderGym(){
+  const mk=state.month,list=gymOf(mk);
+  const days=new Set(list.map(e=>e.date));
+  $("gyTotal").textContent=String(days.size);
+  const vol=list.reduce((s,e)=>s+gymVol(e),0),prs=list.filter(isPR).length;
+  $("gyEx").textContent=list.length?String(list.length):"–";
+  $("gyVol").textContent=vol?Math.round(vol).toLocaleString("fr-BE")+" kg":"–";
+  $("gyPr").textContent=prs?String(prs):"–";
+  const sub=$("gySub");
+  if(!state.loaded)sub.textContent="Chargement…";
+  else if(!list.length)sub.textContent="Aucun exercice ce mois-ci. Ajoutez votre premier exercice avec le bouton en bas.";
+  else{
+    const cnt={};list.forEach(e=>cnt[e.machine]=(cnt[e.machine]||0)+1);
+    const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0];
+    const prev=new Set(gymOf(shiftMonth(mk,-1)).map(e=>e.date)).size;
+    sub.textContent="Machine la plus utilisée : "+top+"."+(prev?" Le mois précédent : "+prev+(prev>1?" séances.":" séance."):"");
+  }
+  const box=$("gyList");box.textContent="";
+  if(!list.length){box.append(emptyCard("Aucun entraînement","Touchez « Ajouter un exercice », choisissez la machine, le poids et les répétitions."));return}
+  const byDay={};list.forEach(e=>(byDay[e.date]=byDay[e.date]||[]).push(e));
+  Object.keys(byDay).sort().reverse().forEach(d=>{
+    const items=byDay[d].sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+    const wrap=el("div","day"),h=el("h3");const [y,m,dd]=d.split("-").map(Number);
+    h.append(el("span",null,dayFmt.format(new Date(y,m-1,dd))),el("span",null,items.length+(items.length>1?" exercices":" exercice")));
+    const panel=el("div","panel");
+    items.forEach(e=>panel.append(itemRow({color:GYM_COLORS[gymGroup(e.machine)],title:e.machine,tag:isPR(e)?"record":"",tagCls:"ok",
+      sub:setsText(e)+(e.note?". "+e.note:""),right:e.weight?kg(e.weight):"Poids du corps",onClick:()=>openGymEx(e)})));
+    wrap.append(h,panel);box.append(wrap);
+  });
+}
+function gymPoints(machine){
+  const days={};
+  state.gym.filter(e=>e.machine===machine&&e.date).forEach(e=>{
+    const p=days[e.date]=days[e.date]||{d:e.date,weight:0,orm:0,vol:0};
+    p.weight=Math.max(p.weight,Number(e.weight)||0);p.orm=Math.max(p.orm,gymOrm(e));p.vol+=gymVol(e);
+  });
+  return Object.keys(days).sort().map(k=>days[k]);
+}
+function gymChart(pts,key){
+  const box=$("gsChart");
+  if(!pts.length){box.innerHTML="";box.append(el("div","empty","Le graphique apparaîtra après votre premier exercice."));return}
+  const W=600,H=260,T=18,B=36,L=58,R=18,n=pts.length;
+  const vals=pts.map(p=>p[key]);let lo=Math.min(...vals),hi=Math.max(...vals);
+  if(hi===lo){hi=hi+Math.max(1,hi*0.1);lo=Math.max(0,lo-Math.max(1,lo*0.1))}else{const pd=(hi-lo)*0.15;hi+=pd;lo=Math.max(0,lo-pd)}
+  const X=i=>n===1?L+(W-L-R)/2:L+i*(W-L-R)/(n-1);
+  const Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  const dec=hi-lo<6?1:0,font=' font-size="16" fill="var(--muted)" font-family="Figtree, system-ui, sans-serif"';
+  let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Évolution sur la machine">';
+  for(let k=0;k<=3;k++){const v=lo+(hi-lo)*k/3,y=Y(v);s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)" stroke-width="1"/><text x="'+(L-8)+'" y="'+(y+5)+'" text-anchor="end"'+font+'>'+numFr(v,dec)+'</text>'}
+  const line=pts.map((p,i)=>X(i).toFixed(1)+","+Y(p[key]).toFixed(1)).join(" ");
+  if(n>1){
+    s+='<polygon points="'+X(0).toFixed(1)+','+(H-B)+' '+line+' '+X(n-1).toFixed(1)+','+(H-B)+'" fill="var(--good)" opacity=".12"/>';
+    s+='<polyline points="'+line+'" fill="none" stroke="var(--good)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>';
+  }
+  const best=Math.max(...vals);
+  pts.forEach((p,i)=>{const top=p[key]===best;s+='<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(p[key]).toFixed(1)+'" r="'+(top?7:5)+'" fill="'+(top?"var(--good)":"var(--surface)")+'" stroke="var(--good)" stroke-width="2.5"><title>'+frDate(p.d)+" : "+numFr(p[key],1)+' kg</title></circle>'});
+  const lab=i=>{const [,m,d]=pts[i].d.split("-");return d+"/"+m};
+  const idx=n===1?[0]:n===2?[0,1]:[0,Math.floor((n-1)/2),n-1];
+  idx.forEach((i,j)=>{const anchor=n===1?"middle":j===0?"start":j===idx.length-1?"end":"middle";s+='<text x="'+X(i).toFixed(1)+'" y="'+(H-10)+'" text-anchor="'+anchor+'"'+font+'>'+lab(i)+'</text>'});
+  s+='</svg>';box.innerHTML=s;
+}
+function renderGymStats(){
+  const used=[...new Set(state.gym.slice().sort(gymDesc).map(e=>e.machine).filter(Boolean))];
+  if(!state.gymMachine||!used.includes(state.gymMachine))state.gymMachine=used[0]||null;
+  const sel=$("gsMachine");sel.textContent="";
+  if(!used.length){const o=el("option",null,"Aucun exercice pour l’instant");o.value="";sel.append(o)}
+  used.forEach(m=>{const o=el("option",null,m);o.value=m;sel.append(o)});
+  sel.value=state.gymMachine||"";sel.disabled=!used.length;
+  $("gsMetric").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.m===state.gymMetric)));
+  const hints={weight:"Le poids le plus lourd utilisé à chaque séance. Le point plein est votre record.",orm:"Force estimée : le poids que vous pourriez soulever une seule fois, calculé à partir du poids et des répétitions (formule d’Epley).",vol:"Volume : poids × répétitions × séries, additionné sur la séance."};
+  $("gsHint").textContent=hints[state.gymMetric];
+  const list=$("gsList");list.textContent="";
+  if(!state.gymMachine){
+    ["gsTotal","gsLast","gsProg","gsCount"].forEach(id=>$(id).textContent="–");
+    $("gsSub").textContent=state.loaded?"Ajoutez des exercices : l’évolution de chaque machine apparaîtra ici.":"Chargement…";
+    gymChart([],"weight");list.append(el("div","empty","Aucun exercice enregistré."));return;
+  }
+  const m=state.gymMachine,entries=state.gym.filter(e=>e.machine===m).sort(gymDesc),pts=gymPoints(m);
+  const best=Math.max(...pts.map(p=>p.weight)),bestDay=pts.find(p=>p.weight===best);
+  $("gsTotal").textContent=best?kg(best):"Poids du corps";
+  let txt="Atteint le "+frDate(bestDay.d)+".";
+  if(pts.length>1){const diff=pts[pts.length-1].weight-pts[0].weight;txt+=" Depuis votre première séance le "+frDate(pts[0].d)+" : "+(diff>0?"+":diff<0?"−":"")+kg(Math.abs(diff))+"."}
+  $("gsSub").textContent=txt;
+  const last=entries[0];$("gsLast").textContent=(last.weight?numFr(last.weight,2):"0")+" kg × "+(last.reps||0);
+  const pr=$("gsProg");
+  if(pts.length>1&&pts[0][state.gymMetric]>0){const f=pts[0][state.gymMetric],l=pts[pts.length-1][state.gymMetric],pc=Math.round((l-f)/f*100);pr.textContent=(pc>0?"+":pc<0?"−":"")+Math.abs(pc)+" %";pr.className="num "+(pc>0?"in":pc<0?"neg":"")}
+  else{pr.textContent="–";pr.className="num"}
+  $("gsCount").textContent=String(pts.length);
+  gymChart(pts,state.gymMetric);
+  entries.slice(0,60).forEach(e=>list.append(itemRow({color:GYM_COLORS[gymGroup(e.machine)],title:frDate(e.date),tag:isPR(e)?"record":"",tagCls:"ok",
+    sub:setsText(e)+(e.note?". "+e.note:""),right:e.weight?kg(e.weight):"Poids du corps",onClick:()=>openGymEx(e)})));
+}
+$("gsMachine").addEventListener("change",()=>{state.gymMachine=$("gsMachine").value||null;renderGymStats()});
+$("gsMetric").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{state.gymMetric=b.dataset.m;renderGymStats()}));
+function openGymEx(e,machine){
+  const isNew=!e;
+  const lastFor=m=>state.gym.filter(x=>x.machine===m&&(!e||x.id!==e.id)).sort(gymDesc)[0];
+  let v;
+  if(e)v=Object.assign({},e);
+  else{
+    const lastAny=state.gym.slice().sort(gymDesc)[0];
+    const m=machine||(lastAny&&lastAny.machine)||"Pec fly (butterfly)",l=lastFor(m);
+    const today=todayISO();
+    v={machine:m,weight:l?l.weight:"",reps:l?l.reps:10,sets:l?l.sets||3:3,date:state.view==="gym"&&state.month!==monthKey(today)?state.month+"-01":today};
+  }
+  openForm({title:isNew?"Ajouter un exercice":"Modifier l’exercice",values:v,calc:true,focus:isNew?"weight":null,
+    fields:[
+      {k:"machine",label:"Machine",type:"select",optionsFn:()=>gymOptions()},
+      {k:"newMachine",label:"Nom de la machine",type:"text",max:50,ph:"Ex. Rowing un bras",show:x=>x.machine==="__new"},
+      {k:"weight",label:"Poids (kg)",type:"number",half:true,ph:"Ex. 40",help:"Laissez vide pour le poids du corps."},
+      {k:"reps",label:"Répétitions",type:"int",half:true,req:true,ph:"Ex. 12"},
+      {k:"sets",label:"Séries",type:"int",half:true,ph:"Ex. 3"},
+      {k:"date",label:"Date",type:"date",half:true,req:true},
+      {k:"note",label:"Note (facultatif)",type:"text",max:80,ph:"Ex. réglage siège 4, dernière série difficile"}
+    ],
+    onChange:(x,api,src)=>{
+      if(src==="machine"&&isNew&&x.machine!=="__new"){const l=lastFor(x.machine);if(l){api.set("weight",l.weight);api.set("reps",l.reps);api.set("sets",l.sets||3)}}
+      if(x.machine==="__new"){api.calc("La machine sera ajoutée à votre liste.");return}
+      const l=lastFor(x.machine),rec=state.gym.filter(y=>y.machine===x.machine&&(!e||y.id!==e.id));
+      const best=rec.length?Math.max(...rec.map(y=>Number(y.weight)||0)):0;
+      api.calc(l?"Dernière fois : "+kg(l.weight)+", "+setsText(l)+" le "+frDate(l.date)+". Record : "+kg(best)+".":"Première fois sur cette machine.");
+    },
+    validate:x=>{if(x.machine==="__new"&&!x.newMachine)return "Donnez un nom à la machine.";if(!x.reps)return "Indiquez le nombre de répétitions.";if(x.weight>600)return "Le poids semble trop élevé.";if(x.sets>30)return "Le nombre de séries semble trop élevé.";return null},
+    onDelete:isNew?null:async()=>{await retryOnce(()=>store.remove("gym",e.id));toast("Exercice supprimé.")},
+    deleteConfirm:"Supprimer cet exercice ?",
+    onSubmit:async x=>{
+      let m=x.machine;
+      if(m==="__new"){
+        const name=x.newMachine.trim(),found=gymMachines().find(o=>o[0].toLowerCase()===name.toLowerCase());
+        if(found)m=found[0];else{m=name;await saveSettings({gymCustom:(state.settings.gymCustom||[]).concat([name])})}
+      }
+      const o={date:x.date||todayISO(),machine:m,weight:x.weight||0,reps:x.reps,sets:x.sets||1,note:x.note,createdAt:e&&e.createdAt||Date.now()};
+      const prev=state.gym.filter(y=>y.machine===m&&(!e||y.id!==e.id));
+      const record=prev.length&&o.weight>Math.max(...prev.map(y=>Number(y.weight)||0));
+      if(isNew)await retryOnce(()=>store.add("gym",o));else await retryOnce(()=>store.update("gym",e.id,o));
+      toast(record?"Nouveau record sur "+m+" : "+kg(o.weight)+" !":(isNew?"Exercice ajouté.":"Exercice modifié."));
+      state.gymMachine=m;
+      if(state.view==="gym"&&monthKey(o.date)!==state.month)state.month=monthKey(o.date);
+      render();
+    }});
+}
+function exportGym(){
+  const list=gymOf(state.month).slice().sort((a,b)=>-gymDesc(a,b));
+  if(!list.length){toast("Rien à exporter pour ce mois.");return}
+  const rows=[["Date","Machine","Séries","Répétitions","Poids (kg)","Volume (kg)","Note"]];
+  list.forEach(e=>rows.push([frDate(e.date),e.machine,e.sets||1,e.reps||0,String(e.weight||0).replace(".",","),String(Math.round(gymVol(e))),e.note||""]));
+  saveFile("salle-de-sport-"+state.month+".csv","﻿"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n"),"text/csv;charset=utf-8");
+}
+
+/* =====================================================================
    Navigation
    ===================================================================== */
 const SCREENS={
@@ -2213,29 +2459,90 @@ const SCREENS={
   fixes:{menu:"budget",label:"Charges fixes"},goals:{menu:"budget",label:"Épargne"},
   pay:{menu:"paie",label:"Fiches de paie",period:"y"},
   work:{menu:"travail",label:"Pointage",period:"m"},sites:{menu:"travail",label:"Chantiers",period:"y"},
+  gym:{menu:"sport",label:"Séances",period:"m"},gymstats:{menu:"sport",label:"Progrès"},
   shopping:{menu:"quotidien",label:"Courses"},reminders:{menu:"quotidien",label:"Rappels"},car:{menu:"quotidien",label:"Voiture",period:"y"}
 };
 const MENUS={budget:{name:"Budget",screens:["month","year","fixes","goals"]},paie:{name:"Fiches de paie",screens:["pay"]},
-  travail:{name:"Travail",screens:["work","sites"]},quotidien:{name:"Quotidien",screens:["shopping","reminders","car"]}};
-const lastScreen={budget:"month",paie:"pay",travail:"work",quotidien:"shopping"};
+  travail:{name:"Travail",screens:["work","sites"]},sport:{name:"Salle de sport",screens:["gym","gymstats"]},quotidien:{name:"Quotidien",screens:["shopping","reminders","car"]}};
+const lastScreen={budget:"month",paie:"pay",travail:"work",sport:"gym",quotidien:"shopping"};
+
+/* ---------- Choix des onglets ---------- */
+const MODULES=[
+  {id:"month",menu:"budget",screens:["month","year"],name:"Dépenses et revenus",desc:"Encoder vos dépenses et revenus, bilan du mois et de l’année"},
+  {id:"fixes",menu:"budget",screens:["fixes"],name:"Charges fixes",desc:"Loyer, assurances, abonnements ajoutés tout seuls chaque mois"},
+  {id:"goals",menu:"budget",screens:["goals"],name:"Épargne",desc:"Objectifs d’épargne et suivi de ce que vous mettez de côté"},
+  {id:"pay",menu:"paie",screens:["pay"],name:"Fiches de paie",desc:"Import des fiches PDF : brut, net, précompte, chèques-repas"},
+  {id:"work",menu:"travail",screens:["work"],name:"Encodage des heures",desc:"Pointer vos journées, heures supp., congés et maladie"},
+  {id:"sites",menu:"travail",screens:["sites"],name:"Chantiers",desc:"Heures et kilomètres par chantier (avec l’encodage des heures)"},
+  {id:"gym",menu:"sport",screens:["gym","gymstats"],name:"Salle de sport",desc:"Exercices par machine (poids, répétitions) et courbes de progression"},
+  {id:"shopping",menu:"quotidien",screens:["shopping"],name:"Liste de courses",desc:"Liste à cocher, articles récents"},
+  {id:"reminders",menu:"quotidien",screens:["reminders"],name:"Rappels",desc:"Échéances à ne pas oublier : contrôle technique, impôts…"},
+  {id:"car",menu:"quotidien",screens:["car"],name:"Voiture",desc:"Pleins, consommation et entretiens"}
+];
+function enabledMods(){const m=state.settings.modules;return Array.isArray(m)&&m.length?m:MODULES.map(x=>x.id)}
+function screenOn(s){const mod=MODULES.find(x=>x.screens.includes(s));return !mod||enabledMods().includes(mod.id)}
+function menuScreens(m){return MENUS[m].screens.filter(screenOn)}
+function firstScreen(){for(const m of Object.keys(MENUS)){const s=menuScreens(m);if(s.length)return s[0]}return "month"}
+let modFirst=false;
+function openModules(first){
+  modFirst=first;
+  const on=new Set(enabledMods());
+  const body=$("modBody");body.textContent="";
+  Object.keys(MENUS).forEach(m=>{
+    const g=el("div","mod-group");g.append(el("h3",null,MENUS[m].name));const p=el("div","panel");
+    MODULES.filter(x=>x.menu===m).forEach(x=>{
+      const lab=el("label","mod");const cb=el("input");cb.type="checkbox";cb.value=x.id;cb.checked=on.has(x.id);
+      const t=el("span");t.append(el("b",null,x.name),el("small",null,x.desc));lab.append(cb,t);p.append(lab);
+    });
+    g.append(p);body.append(g);
+  });
+  $("modTitle").textContent=first?"Bienvenue !":"Mes onglets";
+  $("modIntro").textContent=first?"Cochez ce que vous voulez dans votre application. Vous pourrez changer d’avis à tout moment avec la roue dentée en haut.":"Cochez les parties à afficher. Rien n’est effacé : les données des parties masquées sont gardées.";
+  $("modCancel").hidden=first;$("modSave").textContent=first?"Commencer":"Enregistrer";$("modErr").textContent="";
+  syncMods();$("modDialog").showModal();
+}
+function syncMods(){
+  const q=v=>$("modBody").querySelector('input[value="'+v+'"]');
+  const w=q("work"),s=q("sites");if(w&&s){s.disabled=!w.checked;if(!w.checked)s.checked=false}
+  const cbs=[...$("modBody").querySelectorAll("input")];
+  $("modAll").textContent=cbs.every(c=>c.checked||c.disabled)&&cbs.some(c=>c.checked)?"Tout décocher":"Tout cocher";
+}
+$("modBody").addEventListener("change",syncMods);
+$("modAll").addEventListener("click",()=>{const cbs=[...$("modBody").querySelectorAll("input")];const check=$("modAll").textContent==="Tout cocher";cbs.forEach(c=>{c.disabled=false;c.checked=check});syncMods()});
+$("modCancel").addEventListener("click",()=>$("modDialog").close());
+$("modDialog").addEventListener("cancel",ev=>{if(modFirst)ev.preventDefault()});
+$("modForm").addEventListener("submit",async ev=>{
+  ev.preventDefault();
+  const sel=[...$("modBody").querySelectorAll("input:checked")].map(c=>c.value);
+  if(!sel.length){$("modErr").textContent="Choisissez au moins une partie.";return}
+  const first=modFirst;$("modDialog").close();
+  if(first)state.view=null;
+  try{await saveSettings({modules:sel});toast(first?"C’est parti ! Votre application est prête.":"Onglets mis à jour.")}catch(e){writeError(e)}
+});
+
 function go(screen){
+  if(!screenOn(screen))return;
   const a=SCREENS[state.view],b=SCREENS[screen];
   if(a.period==="m"&&b.period==="y")state.year=Number(state.month.slice(0,4));
   if(a.period==="y"&&b.period==="m"&&Number(state.month.slice(0,4))!==state.year)state.month=state.year===new Date().getFullYear()?monthKey(todayISO()):state.year+"-12";
   state.view=screen;lastScreen[b.menu]=screen;render();window.scrollTo(0,0);
 }
 function render(){
+  if(!state.view||!SCREENS[state.view]||!screenOn(state.view))state.view=firstScreen();
   const v=state.view,sc=SCREENS[v],menu=MENUS[sc.menu];
+  document.documentElement.setAttribute("data-section",sc.menu);
   document.querySelectorAll(".view").forEach(n=>{n.hidden=n.id!=="view-"+v});
   $("screenName").textContent=menu.name;
   document.querySelectorAll(".bottom-nav button").forEach(b=>{if(b.dataset.menu===sc.menu)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+  let nOn=0;document.querySelectorAll(".bottom-nav button").forEach(b=>{const on=menuScreens(b.dataset.menu).length>0;b.hidden=!on;if(on)nOn++});
+  document.querySelector(".bottom-nav").style.gridTemplateColumns="repeat("+Math.max(1,nOn)+",1fr)";
   const tabs=$("subTabs");tabs.textContent="";
-  if(menu.screens.length>1)menu.screens.forEach(id=>{const b=el("button",null,SCREENS[id].label);b.type="button";b.setAttribute("role","tab");b.setAttribute("aria-selected",String(id===v));b.addEventListener("click",()=>{if(id!==state.view)go(id)});tabs.append(b)});
+  const scr=menuScreens(sc.menu);if(scr.length>1)scr.forEach(id=>{const b=el("button",null,SCREENS[id].label);b.type="button";b.setAttribute("role","tab");b.setAttribute("aria-selected",String(id===v));b.addEventListener("click",()=>{if(id!==state.view)go(id)});tabs.append(b)});
   $("periodNav").hidden=!sc.period;
   if(sc.period==="m"){$("monthLabel").textContent=monthFmt.format(monthDate(state.month));$("next").disabled=state.month>=monthKey(todayISO());$("prev").setAttribute("aria-label","Mois précédent");$("next").setAttribute("aria-label","Mois suivant")}
   else if(sc.period==="y"){$("monthLabel").textContent=String(state.year);$("next").disabled=state.year>=new Date().getFullYear();$("prev").setAttribute("aria-label","Année précédente");$("next").setAttribute("aria-label","Année suivante")}
   renderAlerts();renderFab();
-  ({month:renderMonth,year:renderYear,pay:renderPay,fixes:renderFixes,goals:renderGoals,work:renderWork,sites:renderSites,shopping:renderShopping,reminders:renderReminders,car:renderCar})[v]();
+  ({month:renderMonth,year:renderYear,pay:renderPay,fixes:renderFixes,goals:renderGoals,work:renderWork,sites:renderSites,shopping:renderShopping,reminders:renderReminders,car:renderCar,gym:renderGym,gymstats:renderGymStats})[v]();
 }
 function renderFab(){
   const row=$("fabRow");row.textContent="";
@@ -2246,17 +2553,19 @@ function renderFab(){
     case "goals":add("Nouvel objectif","fab-main",()=>openGoal(null));break;
     case "pay":add("Saisir","fab-alt",()=>openPsForm(null,null));add("Importer une fiche de paie","fab-main",()=>$("psFile").click());break;
     case "work":add("Pointer une journée","fab-main",()=>openWorkDay(null));break;
+    case "gym":case "gymstats":add("Ajouter un exercice","fab-main",()=>openGymEx(null,state.view==="gymstats"?state.gymMachine:null));break;
     case "reminders":add("Nouveau rappel","fab-main",()=>openReminder(null));break;
     case "car":add("Entretien","fab-alt",()=>openCarRec(null,"entretien"));add("Plein","fab-main",()=>openCarRec(null,"plein"));break;
   }
 }
-document.querySelectorAll(".bottom-nav button").forEach(b=>b.addEventListener("click",()=>{const m=b.dataset.menu;if(SCREENS[state.view].menu===m&&MENUS[m].screens.length===1)return;go(SCREENS[state.view].menu===m?MENUS[m].screens[0]:lastScreen[m])}));
+document.querySelectorAll(".bottom-nav button").forEach(b=>b.addEventListener("click",()=>{const m=b.dataset.menu,list=menuScreens(m);if(!list.length)return;if(SCREENS[state.view].menu===m&&list.length===1)return;go(SCREENS[state.view].menu===m||!screenOn(lastScreen[m])?list[0]:lastScreen[m])}));
 document.querySelectorAll("[data-export]").forEach(b=>b.addEventListener("click",()=>exportCurrent()));
 $("prev").addEventListener("click",()=>{const p=SCREENS[state.view].period;if(p==="y")state.year--;else if(p==="m")state.month=shiftMonth(state.month,-1);render()});
 $("next").addEventListener("click",()=>{const p=SCREENS[state.view].period;if(p==="y"){if(state.year<new Date().getFullYear())state.year++}else if(p==="m"&&state.month<monthKey(todayISO()))state.month=shiftMonth(state.month,1);render()});
 $("gearBtn").addEventListener("click",()=>{
-  const acts=[{label:"Budget et catégories",sub:"Budget mensuel, catégories de dépenses et de revenus",run:openCategories},
-    {label:"Heures de travail",sub:"Journée normale : "+hm(workDayLen()),run:openWorkSettings}];
+  const acts=[{label:"Mes onglets",sub:"Choisir les parties de l’application à afficher",run:()=>openModules(false)}];
+  if(screenOn("month")||screenOn("fixes")||screenOn("goals"))acts.push({label:"Budget et catégories",sub:"Budget mensuel, catégories de dépenses et de revenus",run:openCategories});
+  if(screenOn("work"))acts.push({label:"Heures de travail",sub:"Journée normale : "+hm(workDayLen()),run:openWorkSettings});
   if(store&&store.kind==="local"){acts.push({label:"Sauvegarder mes données",sub:"Télécharge un fichier avec tout le contenu de l’application",run:doBackup},{label:"Restaurer une sauvegarde",sub:"Remplace les données de cet appareil",run:()=>$("restoreFile").click()})}
   openActions("Réglages",acts,$("storeNote").textContent);
 });
@@ -2280,8 +2589,9 @@ async function start(){
   $("storeNote").textContent = store.kind==="cloud"
     ? "Version d’essai : vos données sont enregistrées sur votre compte Claude et ne sont visibles que par vous."
     : "Vos données sont enregistrées uniquement sur cet appareil. Pensez à faire une sauvegarde de temps en temps (roue dentée en haut).";
-  try{applySettings(await store.loadSettings())}catch(e){}
-  const ready=new Set();let recurringDone=false;
+  let fresh=false;
+  try{const s0=await store.loadSettings();fresh=!s0;applySettings(s0)}catch(e){}
+  const ready=new Set();let recurringDone=false,setupChecked=false;
   const timer=setTimeout(()=>{if(!state.loaded){state.loaded=true;render();toast("Vos données ne sont pas encore accessibles. Vérifiez votre connexion.")}},10000);
   KINDS.forEach(k=>{
     store.subscribe(k,(items,meta)=>{
@@ -2290,6 +2600,7 @@ async function start(){
       if(k==="expenses"){clearTimeout(timer);state.loaded=true}
       render();
       if(!recurringDone&&ready.has("expenses")&&ready.has("recurring")){recurringDone=true;runRecurring()}
+      if(!setupChecked&&ready.size===KINDS.length){setupChecked=true;if(fresh&&!Array.isArray(state.settings.modules)&&KINDS.every(x=>!state[x].length))openModules(true)}
     },()=>{if(k==="expenses"){clearTimeout(timer);state.loaded=true;render();toast("Impossible de charger vos données pour le moment.")}});
   });
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&recurringDone){runRecurring();render()}});
@@ -2297,12 +2608,5 @@ async function start(){
 start();
 })();
 </script>
-<!--pwa-->
-<script>
-if("serviceWorker" in navigator && !window.claude){
-  window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{});});
-}
-</script>
-<!--/pwa-->
 </body>
 </html>
